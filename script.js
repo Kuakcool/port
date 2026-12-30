@@ -62,6 +62,7 @@ btn.addEventListener('click',()=>{
 {
 (()=>{
 const cv=document.getElementById('waves'),gl=cv.getContext('webgl'),src=window.BG_IMAGE;
+document.documentElement.style.setProperty('--wave','url("'+src+'")');
 const fallback=()=>{cv.style.background='#06141B url('+src+') center/cover'};
 if(!gl)return fallback();
 const vs='attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
@@ -366,7 +367,7 @@ ScrollTrigger.refresh();
 (()=>{
 const nav=document.querySelector('nav'),btn=nav.querySelector('.menu');
 // stop the page scrolling behind the open menu; Escape closes it
-new MutationObserver(()=>document.documentElement.style.overflow=nav.classList.contains('open')?'hidden':'').observe(nav,{attributes:true,attributeFilter:['class']});
+addEventListener('pointerdown',e=>{if(nav.classList.contains('open')&&!nav.contains(e.target))btn.click()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open'))btn.click()});
 })();
 }
@@ -447,5 +448,26 @@ btn.addEventListener('click',async()=>{
   listen();
   setTimeout(()=>{if(!seen){btn.textContent='Tilt is not available here';setTimeout(()=>btn.hidden=true,2000)}},1500);
 });
+})();
+}
+
+{
+(()=>{
+// The menu card leans with the phone, or toward the finger or mouse on it.
+const nav=document.querySelector('nav'),card=nav.querySelector('.links');
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+let touch=null,x=0,y=0,running=false;
+const clamp=v=>Math.max(-1,Math.min(1,v));
+function step(ms){
+  if(!nav.classList.contains('open')){running=false;touch=null;return}
+  // With no tilt or touch yet, sway gently so the effect still shows.
+  const t=touch||window.phoneTilt||{x:Math.sin(ms*.0011)*.35,y:Math.cos(ms*.0009)*.25};
+  x+=(t.x-x)*.1;y+=(t.y-y)*.1;
+  card.style.setProperty('--tx',x.toFixed(3));card.style.setProperty('--ty',y.toFixed(3));
+  requestAnimationFrame(step);
+}
+new MutationObserver(()=>{if(!running&&nav.classList.contains('open')){running=true;requestAnimationFrame(step)}}).observe(nav,{attributes:true,attributeFilter:['class']});
+card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect();touch={x:clamp((e.clientX-r.left)/r.width*2-1),y:clamp((e.clientY-r.top)/r.height*2-1)}});
+for(const n of ['pointerleave','pointerup','pointercancel'])card.addEventListener(n,()=>touch=null);
 })();
 }
