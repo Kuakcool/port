@@ -287,9 +287,9 @@ section{scroll-margin-top:0}
 .tiltbtn{position:fixed;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:30;padding:10px 18px;border-radius:999px;border:1px solid var(--steel);background:rgba(6,20,27,.85);color:var(--mist);font:600 13px var(--body);cursor:pointer}
 /* Phone menu: a small card under the button, with the wave art tilting behind the links. */
 @media (max-width:700px){
-  nav.collapsible .links,nav.collapsible.open .links{inset:auto;top:calc(env(safe-area-inset-top,0px) + 76px);right:max(14px,env(safe-area-inset-right,0px));width:230px;max-height:calc(100dvh - 96px);overflow:hidden auto;box-sizing:border-box;padding:10px 0;gap:0;justify-content:flex-start;border-radius:22px;border:1px solid rgba(204,208,207,.28);box-shadow:0 20px 44px rgba(0,0,0,.55);
+  nav.collapsible .links,nav.collapsible.open .links{inset:auto;top:calc(env(safe-area-inset-top,0px) + 76px);right:max(14px,env(safe-area-inset-right,0px));width:min(285px,calc(100vw - 28px));max-height:calc(100dvh - 96px);overflow:hidden auto;box-sizing:border-box;padding:16px 0;gap:0;justify-content:flex-start;border-radius:26px;border:1px solid rgba(204,208,207,.28);box-shadow:0 20px 44px rgba(0,0,0,.55);
     background:linear-gradient(rgba(6,20,27,.68),rgba(6,20,27,.82)),var(--wave) calc(50% + var(--tx,0)*34px) calc(50% + var(--ty,0)*34px)/auto 170%,var(--abyss);
     transform:perspective(700px) rotateY(calc(var(--tx,0)*12deg)) rotateX(calc(var(--ty,0)*-12deg));transform-origin:top right;scale:.85;transition:opacity .25s,visibility .25s,scale .25s,transform .15s ease-out}
   nav.collapsible.open .links{scale:1}
-  nav.collapsible .links a{flex:none;font-size:1rem;padding-block:9px}
+  nav.collapsible .links a{flex:none;font-size:1.2rem;padding-block:12px}
 }
