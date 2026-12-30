@@ -65,12 +65,12 @@ const cv=document.getElementById('waves'),gl=cv.getContext('webgl'),src=window.B
 const fallback=()=>{cv.style.background='#06141B url('+src+') center/cover'};
 if(!gl)return fallback();
 const vs='attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const fs=`precision mediump float;varying vec2 p;uniform sampler2D img;uniform vec2 res;uniform float t,ia,sc,sv;
+const fs=`precision mediump float;varying vec2 p;uniform sampler2D img;uniform vec2 res;uniform float t,ia,sc,sv;uniform vec2 tl;
 void main(){
   float sa=res.x/res.y;bool wide=sa>1.;float a=wide?1./ia:ia;
   vec2 q=p-.5;if(sa>a)q.y*=a/sa;else q.x*=sa/a;float an=.07*sin(sc*.9),cs=cos(an),sn=sin(an);
   q.x*=sa;q=mat2(cs,sn,-sn,cs)*q;q.x/=sa;
-  q=q/(1.28+.08*sin(sc*1.3))+.5+vec2(.035*sin(sc*.8),.07*sin(sc*1.1));
+  q=q/(1.36+.08*sin(sc*1.3))+.5+vec2(.035*sin(sc*.8),.07*sin(sc*1.1))+tl*.07;
   vec2 u=wide?vec2(1.-q.y,q.x):q;
   u.x+=(.022+.03*sv)*sin(u.y*7.+t*.7+sc*3.)+.012*sin(u.y*15.-t*1.1-sc*4.);
   u.y+=(.012+.02*sv)*sin(u.x*6.+t*.5+sc*2.5);
@@ -85,14 +85,14 @@ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,n
 const loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
 const U=n=>gl.getUniformLocation(pr,n),im=new Image(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Scroll drives the waves: sc eases toward the scroll position, sv rises with scroll speed.
-let sc=scrollY/innerHeight,sv=0,last=0;
+let sc=scrollY/innerHeight,sv=0,last=0,tx=0,ty=0;
 function draw(ms){
   const dt=Math.min((ms-last)/1000,.05);last=ms;
   if(!calm){const step=(scrollY/innerHeight-sc)*(1-Math.exp(-dt*5));sc+=step;
     sv+=(Math.min(Math.abs(step)/(dt||1)*.8,1)-sv)*(1-Math.exp(-dt*4));}
   const r=Math.min(devicePixelRatio||1,1.5),W=Math.round(cv.clientWidth*r),H=Math.round(cv.clientHeight*r);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-  gl.uniform2f(U('res'),W,H);gl.uniform1f(U('t'),ms/1000);gl.uniform1f(U('sc'),calm?0:sc);gl.uniform1f(U('sv'),sv);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform2f(U('res'),W,H);gl.uniform1f(U('t'),ms/1000);gl.uniform1f(U('sc'),calm?0:sc);gl.uniform1f(U('sv'),sv);const tt=window.phoneTilt||{x:0,y:0};tx+=(tt.x-tx)*.08;ty+=(tt.y-ty)*.08;gl.uniform2f(U('tl'),tx,ty);gl.drawArrays(gl.TRIANGLES,0,3);
   if(!calm)requestAnimationFrame(draw);
 }
 im.onload=()=>{
@@ -405,5 +405,47 @@ new ResizeObserver(()=>{
   svg.setAttribute('width',w);svg.setAttribute('height',h);
   r.setAttribute('width',Math.max(0,w-2));r.setAttribute('height',Math.max(0,h-2));r.setAttribute('rx',Math.max(0,h/2-1));
 }).observe(b);
+})();
+}
+
+{
+(()=>{
+// Tilting the phone shifts the waves and the constellations.
+if(!matchMedia('(pointer: coarse)').matches||matchMedia('(prefers-reduced-motion: reduce)').matches||!window.DeviceOrientationEvent)return;
+const stars=document.getElementById('stars'),clamp=v=>Math.max(-1,Math.min(1,v));
+let base=null,seen=false,on=false;
+function move(e){
+  if(e.gamma===null||e.beta===null)return;
+  seen=true;btn.hidden=true;
+  const a=(screen.orientation&&screen.orientation.angle)||0;
+  let x=e.gamma,y=e.beta;
+  if(a===90){x=e.beta;y=-e.gamma}else if(a===270){x=-e.beta;y=e.gamma}
+  if(!base||Math.abs(x-base.x)>90||Math.abs(y-base.y)>90)base={x,y};
+  // The resting position slowly follows how the phone is being held.
+  base.x+=(x-base.x)*.01;base.y+=(y-base.y)*.01;
+  const t={x:clamp((x-base.x)/20),y:clamp((y-base.y)/20)};
+  window.phoneTilt=t;stars.style.translate=(-t.x*28)+'px '+(-t.y*28)+'px';
+}
+const listen=()=>{if(!on){on=true;addEventListener('deviceorientation',move)}};
+const btn=document.createElement('button');
+btn.type='button';btn.className='tiltbtn';btn.textContent='Turn on tilt effect';btn.hidden=true;document.body.appendChild(btn);
+const perms=window.claude&&window.claude.use?window.claude.use('permissions'):Promise.resolve(null);
+let p=null,state='';
+(async()=>{
+  p=await perms;
+  if(p){state=await p.state('motion');if(state==='unavailable'||state==='denied')return}
+  listen();
+  setTimeout(()=>{if(!seen)btn.hidden=false},1200);
+})();
+btn.addEventListener('click',async()=>{
+  // iPhones only allow motion access straight from a tap, so ask there first.
+  const D=window.DeviceMotionEvent;
+  try{
+    if(p&&state!=='granted'){await p.request(['motion']);state=await p.state('motion')}
+    else if(D&&D.requestPermission)await D.requestPermission();
+  }catch(err){}
+  listen();
+  setTimeout(()=>{if(!seen){btn.textContent='Tilt is not available here';setTimeout(()=>btn.hidden=true,2000)}},1500);
+});
 })();
 }
