@@ -130,10 +130,6 @@ main section.skills{--tint:17,33,45;--a:.76}
 footer{border-top:0;background:linear-gradient(rgba(6,20,27,0),rgba(6,20,27,.85))}
 @media (max-width:700px){:root{--fade:110px}}
 /* moving strip of roles */
-.ticker{overflow:hidden;padding-block:18px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask-image:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
-.ticker div{display:flex;width:max-content;animation:slide 30s linear infinite}
-.ticker span{font:700 15px var(--display);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;padding-right:28px;color:var(--mist)}
-.ticker span::after{content:"✦";padding-left:28px;color:var(--haze)}
 @keyframes slide{to{transform:translateX(-50%)}}
 /* shooting stars */
 .shooting{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
@@ -149,7 +145,7 @@ footer{border-top:0;background:linear-gradient(rgba(6,20,27,0),rgba(6,20,27,.85)
 .rail{position:absolute;left:5px;width:1px;background:linear-gradient(var(--mist),var(--steel));transform-origin:top;pointer-events:none}
 /* spotlight on project cards */
 .card{background-image:radial-gradient(260px circle at var(--mx,-300px) var(--my,-300px),rgba(204,208,207,.18),transparent)}
-@media (prefers-reduced-motion: reduce){.ticker div,.shooting i{animation:none}}
+@media (prefers-reduced-motion: reduce){.shooting i{animation:none}}
 .certs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:20px;margin-top:20px}
 .cert{margin:0}
 .cert button{display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;cursor:zoom-in;background:#fff;transition:translate .25s,box-shadow .25s}
@@ -270,3 +266,20 @@ section{scroll-margin-top:0}
 .dlnote{text-align:center;margin:12px 0 0;min-height:1.7em;color:var(--haze)}
 @media (max-width:900px){nav .links{gap:14px}}
 @media (max-width:700px){.links a:nth-child(7){transition-delay:.24s}}
+/* Hero buttons: glow and shine on "View my work", orbiting light and fill on "Contact me". */
+.hero .actions .btn{position:relative;isolation:isolate;transition:translate .25s ease-out,scale .2s,color .3s,letter-spacing .3s}
+.hero .actions .btn:hover,.hero .actions .btn:focus-visible{scale:1.05}
+.hero .actions .btn:active{scale:.96}
+.hero .actions .btn:not(.ghost){animation:btn-glow 2.4s ease-in-out infinite}
+.hero .actions .btn:not(.ghost)::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%) 150% 0/250% 100% no-repeat;mix-blend-mode:overlay;animation:btn-shine 3.2s ease-in-out infinite}
+.hero .actions .btn:not(.ghost)::after{content:"→";display:inline-block;width:0;opacity:0;transition:width .25s,opacity .25s,margin .25s}
+.hero .actions .btn:not(.ghost):hover::after,.hero .actions .btn:not(.ghost):focus-visible::after{width:1em;opacity:1;margin-left:8px}
+.hero .actions .btn.ghost svg{position:absolute;left:-1px;top:-1px;overflow:visible;pointer-events:none}
+.hero .actions .btn.ghost rect{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-dasharray:22 78;filter:drop-shadow(0 0 4px rgba(204,208,207,.9));animation:btn-orbit 3.5s linear infinite}
+.hero .actions .btn.ghost::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--mist);z-index:-1;scale:0 1;transform-origin:left;transition:scale .35s ease}
+.hero .actions .btn.ghost:hover,.hero .actions .btn.ghost:focus-visible{color:var(--abyss)}
+.hero .actions .btn.ghost:hover::after,.hero .actions .btn.ghost:focus-visible::after{scale:1 1}
+@keyframes btn-glow{0%,100%{box-shadow:0 0 0 0 rgba(204,208,207,.55)}60%{box-shadow:0 0 22px 7px rgba(204,208,207,0)}}
+@keyframes btn-shine{0%,35%{background-position:150% 0}75%,100%{background-position:-60% 0}}
+@keyframes btn-orbit{to{stroke-dashoffset:-100}}
+@media (prefers-reduced-motion:reduce){.hero .actions .btn,.hero .actions .btn::before,.hero .actions rect{animation:none!important}}

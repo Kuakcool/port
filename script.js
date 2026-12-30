@@ -6,10 +6,18 @@ function size(){
   const r=devicePixelRatio||1;w=c.clientWidth;h=c.clientHeight;
   c.width=w*r;c.height=h*r;x.setTransform(r,0,0,r,0,0);
   const R=Math.hypot(w,h)*.55;
-  dots=Array.from({length:Math.min(320,Math.floor(w*h/3200))},(_,i)=>{
+  dots=Array.from({length:Math.min(500,Math.floor(w*h/2100))},(_,i)=>{
     const d=Math.pow(Math.random(),.8),arm=(i%2)*Math.PI;
-    return {d:d*R+12,a:arm+d*4.5+(Math.random()-.5)*.55,speed:.00016/(.35+d),s:Math.random()*1.4+.5,p:Math.random()*7,x:0,y:0};
+    // Every third star sits off the spiral arms, so constellations fill the whole sky.
+    const loose=i%3===0,q=loose?Math.sqrt(Math.random())*1.6:d;
+    return {d:q*R+12,a:loose?Math.random()*6.283:arm+d*4.5+(Math.random()-.5)*.55,speed:.00016/(.35+q),s:Math.random()*1.4+.5,p:Math.random()*7,x:0,y:0};
   });
+  // Small constellations placed on a loose grid so every part of the screen has some.
+  const cols=Math.max(3,Math.round(w/260)),rows=Math.max(4,Math.round(h/230));
+  for(let n=0;n<cols*rows;n++){
+    const cx=(n%cols+.2+Math.random()*.6)/cols,cy=(Math.floor(n/cols)+.2+Math.random()*.6)/rows,p=Math.random()*7;
+    for(let k=0;k<7;k++)dots.push({cx,cy,p,q:Math.random()*7,ox:(Math.random()-.5)*100,oy:(Math.random()-.5)*90,s:Math.random()*1.3+.7,x:0,y:0});
+  }
   move(0);
   draw();
 }
@@ -17,6 +25,11 @@ function line(a,b,alpha){x.strokeStyle=`rgba(155,168,171,${alpha})`;x.beginPath(
 function move(ms){
   const tilt=-.3,ct=Math.cos(tilt),st=Math.sin(tilt),flat=w<h?1:.62;
   for(const d of dots){
+    if(d.cx!==undefined){
+      d.x=d.cx*w+Math.sin(ms*.00016+d.p)*40+d.ox+Math.sin(ms*.0007+d.q)*7;
+      d.y=d.cy*h+Math.cos(ms*.00013+d.p)*32+d.oy+Math.cos(ms*.0009+d.q)*7;
+      d.glow=.6+.4*Math.sin(ms*.0015+d.q);continue;
+    }
     const a=d.a+ms*d.speed,px=Math.cos(a)*d.d+Math.sin(ms*.0007+d.p)*5,py=Math.sin(a)*d.d*flat+Math.cos(ms*.0009+d.p)*5;
     d.x=w/2+px*ct-py*st;d.y=h/2+px*st+py*ct;d.glow=.55+.45*Math.sin(ms*.0015+d.p);
   }
@@ -28,7 +41,7 @@ function draw(){
   x.fillStyle=core;x.fillRect(0,0,w,h);
   dots.forEach((a,i)=>{
     x.fillStyle=`rgba(230,234,233,${a.glow})`;x.beginPath();x.arc(a.x,a.y,a.s,0,7);x.fill();
-    for(let j=i+1;j<dots.length;j++){const b=dots[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<45)line(a,b,(1-d/45)*.25)}
+    for(let j=i+1;j<dots.length;j++){const b=dots[j],dx=a.x-b.x,dy=a.y-b.y,q=dx*dx+dy*dy;if(q<3600)line(a,b,(1-Math.sqrt(q)/60)*.32)}
     const m=Math.hypot(a.x-mouse.x,a.y-mouse.y);if(m<150)line(a,mouse,(1-m/150)*.7);
   });
 }
@@ -52,13 +65,15 @@ const cv=document.getElementById('waves'),gl=cv.getContext('webgl'),src=window.B
 const fallback=()=>{cv.style.background='#06141B url('+src+') center/cover'};
 if(!gl)return fallback();
 const vs='attribute vec2 a;varying vec2 p;void main(){p=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const fs=`precision mediump float;varying vec2 p;uniform sampler2D img;uniform vec2 res;uniform float t,ia;
+const fs=`precision mediump float;varying vec2 p;uniform sampler2D img;uniform vec2 res;uniform float t,ia,sc,sv;
 void main(){
   float sa=res.x/res.y;bool wide=sa>1.;float a=wide?1./ia:ia;
-  vec2 q=p-.5;if(sa>a)q.y*=a/sa;else q.x*=sa/a;q=q/1.08+.5;
+  vec2 q=p-.5;if(sa>a)q.y*=a/sa;else q.x*=sa/a;float an=.07*sin(sc*.9),cs=cos(an),sn=sin(an);
+  q.x*=sa;q=mat2(cs,sn,-sn,cs)*q;q.x/=sa;
+  q=q/(1.28+.08*sin(sc*1.3))+.5+vec2(.035*sin(sc*.8),.07*sin(sc*1.1));
   vec2 u=wide?vec2(1.-q.y,q.x):q;
-  u.x+=.022*sin(u.y*7.+t*.7)+.012*sin(u.y*15.-t*1.1);
-  u.y+=.012*sin(u.x*6.+t*.5);
+  u.x+=(.022+.03*sv)*sin(u.y*7.+t*.7+sc*3.)+.012*sin(u.y*15.-t*1.1-sc*4.);
+  u.y+=(.012+.02*sv)*sin(u.x*6.+t*.5+sc*2.5);
   float l=dot(texture2D(img,u).rgb,vec3(.299,.587,.114));
   gl_FragColor=vec4(mix(vec3(.024,.078,.106),vec3(.86,.88,.875),l),1.);
 }`;
@@ -69,10 +84,15 @@ gl.useProgram(pr);
 gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
 const loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
 const U=n=>gl.getUniformLocation(pr,n),im=new Image(),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Scroll drives the waves: sc eases toward the scroll position, sv rises with scroll speed.
+let sc=scrollY/innerHeight,sv=0,last=0;
 function draw(ms){
+  const dt=Math.min((ms-last)/1000,.05);last=ms;
+  if(!calm){const step=(scrollY/innerHeight-sc)*(1-Math.exp(-dt*5));sc+=step;
+    sv+=(Math.min(Math.abs(step)/(dt||1)*.8,1)-sv)*(1-Math.exp(-dt*4));}
   const r=Math.min(devicePixelRatio||1,1.5),W=Math.round(cv.clientWidth*r),H=Math.round(cv.clientHeight*r);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-  gl.uniform2f(U('res'),W,H);gl.uniform1f(U('t'),ms/1000);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.uniform2f(U('res'),W,H);gl.uniform1f(U('t'),ms/1000);gl.uniform1f(U('sc'),calm?0:sc);gl.uniform1f(U('sv'),sv);gl.drawArrays(gl.TRIANGLES,0,3);
   if(!calm)requestAnimationFrame(draw);
 }
 im.onload=()=>{
@@ -196,11 +216,6 @@ links.addEventListener('click',e=>{if(e.target.closest('a'))set(false)});
 
 {
 (()=>{
-const hero=document.querySelector('.hero'),t=document.createElement('div');
-const words=['IT support','Networking','Front-end development','Graphic design','Video editing','Hardware repair'];
-const set=words.map(w=>`<span>${w}</span>`).join('');
-t.className='ticker';t.setAttribute('aria-hidden','true');t.innerHTML=`<div>${set}${set}</div>`;
-hero.appendChild(t);
 for(const card of document.querySelectorAll('.card'))card.addEventListener('pointermove',e=>{
   const r=card.getBoundingClientRect();card.style.setProperty('--mx',e.clientX-r.left+'px');card.style.setProperty('--my',e.clientY-r.top+'px');
 });
@@ -375,5 +390,20 @@ link.addEventListener('click',async e=>{
   try{await downloads.save({filename:link.download,data:new Blob([bytes],{type:'application/pdf'})});note.textContent='Resume saved.'}
   catch(err){note.textContent=err.code==='declined'?'Download cancelled.':'The download did not work. Please try again.'}
 });
+})();
+}
+
+{
+(()=>{
+// A light that travels the outline of "Contact me" at one steady speed.
+const b=document.querySelector('.hero .btn.ghost'),ns='http://www.w3.org/2000/svg';
+const svg=document.createElementNS(ns,'svg'),r=document.createElementNS(ns,'rect');
+svg.setAttribute('aria-hidden','true');r.setAttribute('pathLength','100');r.setAttribute('x','1');r.setAttribute('y','1');
+svg.appendChild(r);b.appendChild(svg);
+new ResizeObserver(()=>{
+  const w=b.offsetWidth,h=b.offsetHeight;
+  svg.setAttribute('width',w);svg.setAttribute('height',h);
+  r.setAttribute('width',Math.max(0,w-2));r.setAttribute('height',Math.max(0,h-2));r.setAttribute('rx',Math.max(0,h/2-1));
+}).observe(b);
 })();
 }
